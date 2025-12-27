@@ -1,0 +1,60 @@
+# docker-compose.yml
+version: '3.8'
+
+services:
+  sanemi:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: sanemi:latest
+    container_name: sanemi
+    ports:
+      - "8080:8080"
+    environment:
+      # Server
+      - PORT=${PORT:-8080}
+      
+      # AWS
+      - AWS_REGION=${AWS_REGION:-ap-south-1}
+      
+      # DynamoDB
+      - DYNAMODB_TABLE_UPLOADS=${DYNAMODB_TABLE_UPLOADS:-uploads}
+      - DYNAMODB_TABLE_CHUNKS=${DYNAMODB_TABLE_CHUNKS:-chunks}
+      
+      # S3
+      - S3_BUCKET_NAME=${S3_BUCKET_NAME}
+      - S3_PRESIGN_EXPIRY_MINUTES=${S3_PRESIGN_EXPIRY_MINUTES:-60}
+      
+      # Upload
+      - UPLOAD_CHUNK_SIZE=${UPLOAD_CHUNK_SIZE:-10485760}
+      - UPLOAD_EXPIRY_MINUTES=${UPLOAD_EXPIRY_MINUTES:-60}
+      
+      # Time Bucket
+      - TIME_BUCKET_MINUTES=${TIME_BUCKET_MINUTES:-15}
+      
+      # Cron
+      - CRON_INTERVAL_MINUTES=${CRON_INTERVAL_MINUTES:-60}
+    env_file:
+      - .env
+    # AWS credentials - mount AWS credentials file
+    volumes:
+      - ~/.aws:/root/.aws:ro
+    # Alternative: Use environment variables (uncomment if preferred)
+    # environment:
+    #   - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}
+    #   - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}
+    #   - AWS_SESSION_TOKEN=${AWS_SESSION_TOKEN}
+    restart: unless-stopped
+    networks:
+      - video-upload-network
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+networks:
+  video-upload-network:
+    driver: bridge
+
